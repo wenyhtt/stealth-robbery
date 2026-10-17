@@ -107,3 +107,6 @@ InitTestScene*.unity*
 
 # Recovery cache files
 _Recovery*
+
+# VSCode editor settings
+.vscode/*
