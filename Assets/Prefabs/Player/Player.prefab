@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 7716604389415804067}
   m_Layer: 0
   m_Name: Player
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -74,9 +74,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 177637bc7f53d4275a9f8adf23d963d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player
-  moveSpeed: 5
+  moveSpeed: 2
+  sprintSpeed: 10
   rotationSpeed: 10
   moveActionReference: {fileID: -1680190386980627800, guid: 289c1b55c9541489481df5cc06664110, type: 3}
+  sprintActionReference: {fileID: -7471211009204490832, guid: 289c1b55c9541489481df5cc06664110, type: 3}
+  animator: {fileID: 6992677239172392403}
 --- !u!136 &7716604389415804067
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -97,9 +100,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.8043566
-  m_Height: 3.6592922
+  m_Height: 3.5996814
   m_Direction: 1
-  m_Center: {x: -0.062132835, y: 1.7693329, z: 0}
+  m_Center: {x: -0.062132835, y: 1.7991383, z: 0}
 --- !u!1001 &2175834369086030433
 PrefabInstance:
   m_ObjectHideFlags: 0
