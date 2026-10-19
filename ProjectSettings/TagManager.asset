@@ -5,11 +5,12 @@ TagManager:
   serializedVersion: 3
   tags:
   - Guard
+  - Player
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - Moveable
   - Water
   - UI
   - 
