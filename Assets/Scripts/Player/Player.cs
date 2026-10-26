@@ -9,6 +9,12 @@ public class Player : MonoBehaviour
     public float sprintSpeed = 10f;
     public float rotationSpeed = 10f;
 
+    [Header("Sound Emission")]
+    [SerializeField] private float sprintNoiseRadius = 10f;
+    [SerializeField] private float noiseInterval = 0.4f;
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip[] footstepClips;
+
     [Header("Input")]
     [SerializeField] private InputActionReference moveActionReference;
     [SerializeField] private InputActionReference sprintActionReference;
@@ -17,6 +23,8 @@ public class Player : MonoBehaviour
     private Vector3 movement;
     private bool isSprinting;
     [SerializeField] private Animator animator;
+
+    private float noiseTimer;
 
     private void Start()
     {
@@ -43,6 +51,23 @@ public class Player : MonoBehaviour
         Vector2 input = moveActionReference.action.ReadValue<Vector2>();
         movement = new Vector3(input.x, 0f, input.y);
         isSprinting = sprintActionReference.action.IsPressed();
+
+        // Emit noise when sprinting and moving
+        if (isSprinting && movement != Vector3.zero)
+        {
+            noiseTimer -= Time.deltaTime;
+            if (noiseTimer <= 0f)
+            {
+                SoundSystem.MakeNoise(transform.position, sprintNoiseRadius, gameObject);
+                PlayFootstep();
+                noiseTimer = noiseInterval;
+            }
+        }
+        else
+        {
+            // Reset timer so next sprint emits immediately
+            noiseTimer = 0f;
+        }
     }
 
     private void FixedUpdate()
@@ -65,5 +90,18 @@ public class Player : MonoBehaviour
             animator.SetBool("isMoving", false);
             animator.SetBool("isRun", false);
         }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        // Sprint noise radius (cyan)
+        Gizmos.color = new Color(0f, 1f, 1f, 0.2f);
+        Gizmos.DrawWireSphere(transform.position, sprintNoiseRadius);
+    }
+
+    private void PlayFootstep()
+    {
+        if (audioSource == null || footstepClips == null || footstepClips.Length == 0) return;
+        audioSource.PlayOneShot(footstepClips[Random.Range(0, footstepClips.Length)]);
     }
 }
