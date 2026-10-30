@@ -304,6 +304,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Guard (3)
       objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: playerTransform
+      value: 
+      objectReference: {fileID: 966881783}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: -27.56167
@@ -761,6 +765,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Guard (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: playerTransform
+      value: 
+      objectReference: {fileID: 966881783}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: -6.5
@@ -1776,6 +1784,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Guard (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: playerTransform
+      value: 
+      objectReference: {fileID: 966881783}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: 12.1
@@ -1833,6 +1845,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Guard (4)
       objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: playerTransform
+      value: 
+      objectReference: {fileID: 966881783}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: 16.2
@@ -2003,6 +2019,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Guard
       objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: playerTransform
+      value: 
+      objectReference: {fileID: 966881783}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: -7.8
