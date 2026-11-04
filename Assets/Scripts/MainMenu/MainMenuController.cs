@@ -9,6 +9,13 @@ public class MainMenuController : MonoBehaviour
 
     private bool isTransitioning;
 
+    private void Awake()
+    {
+        Time.timeScale = 1f;
+        Animator animator = playerTransform != null ? playerTransform.GetComponentInChildren<Animator>() : null;
+        if (animator != null) animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+    }
+
     public void Play()
     {
         if (isTransitioning) return;
