@@ -60,8 +60,17 @@ public class Guard : MonoBehaviour
 
     private void Update()
     {
+        if (GameOverController.IsGameOver) return;
+
         if (playerTransform == null) FindPlayer();
         if (!agent.isOnNavMesh) return;
+
+        if (state == State.Chase && playerTransform != null &&
+            Vector3.Distance(transform.position, playerTransform.position) <= stoppingDistance + 0.25f)
+        {
+            GameOverController.Show();
+            return;
+        }
 
         if (CanSeePlayer())
         {
