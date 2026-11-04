@@ -4,15 +4,29 @@ using UnityEngine.AI;
 [RequireComponent(typeof(NavMeshAgent))]
 public class Guard : MonoBehaviour
 {
-    private enum State { Idle, Patrol, Investigate, Chase }
+    // ----------------------------------------------------------------
+    // Inspector: Perception
+    // ----------------------------------------------------------------
 
+    [Header("Player Reference")]
     [SerializeField] private Transform playerTransform;
     [SerializeField] private string playerTag = "Player";
-    [SerializeField] private Animator animator;
+
+    [Header("Vision")]
     [SerializeField] private float visionRange = 10f;
     [SerializeField, Range(0f, 360f)] private float fieldOfView = 120f;
     [SerializeField] private float eyeHeight = 1.5f;
-    [SerializeField] private float chaseSpeed = 3.5f;
+
+    [Header("Hearing")]
+    [SerializeField] private float hearingRange = 12f;
+    [SerializeField] private LayerMask obstacleMask;
+    [SerializeField, Range(0f, 1f)] private float occlusionDampen = 0.5f;
+
+    // ----------------------------------------------------------------
+    // Inspector: Movement
+    // ----------------------------------------------------------------
+
+    [Header("Movement")]
     [SerializeField] private float walkSpeed = 2f;
     [SerializeField] private float stoppingDistance = 1.5f;
     [SerializeField] private float wanderRadius = 6f;
@@ -20,21 +34,75 @@ public class Guard : MonoBehaviour
     [SerializeField] private float reachThreshold = 0.5f;
     [SerializeField] private float wanderTimeout = 5f;
 
-    [Header("Hearing")]
-    [SerializeField] private float hearingRange = 12f;
-    [SerializeField] private LayerMask obstacleMask;
-    [SerializeField, Range(0f, 1f)] private float occlusionDampen = 0.5f;
-    [SerializeField] private float investigateSpeed = 2.5f;
-    [SerializeField] private float investigateDuration = 3f;
+    // ----------------------------------------------------------------
+    // Inspector: Fuzzy Timing
+    // ----------------------------------------------------------------
+
+    [Header("Fuzzy Alertness Dynamics")]
+    [Tooltip("How fast alertness rises when stimuli are present (per second)")]
+    [SerializeField] private float alertnessRiseRate = 1.5f;
+
+    [Tooltip("How fast alertness decays when stimuli are gone (per second)")]
+    [SerializeField] private float alertnessDecayRate = 0.25f;
+
+    [Tooltip("Seconds before a sound memory fades to zero")]
+    [SerializeField] private float soundMemoryDuration = 3f;
+
+    // ----------------------------------------------------------------
+    // Inspector: Visual Indicators
+    // ----------------------------------------------------------------
+
+    [Header("Alert Visual Indicators")]
+    [Tooltip("GameObject shown above head when investigating (e.g. '?' sprite)")]
+    [SerializeField] private GameObject questionMark;
+
+    [Tooltip("GameObject shown above head when chasing / 100% alert (e.g. '!' sprite)")]
+    [SerializeField] private GameObject exclamationMark;
+
+    [Tooltip("Rotate indicators to always face the main camera")]
+    [SerializeField] private bool billboardIndicators = true;
+
+    // ----------------------------------------------------------------
+    // Inspector: Audio & Animation
+    // ----------------------------------------------------------------
+
+    [Header("Audio")]
     [SerializeField] private AudioSource audioSource;
     [SerializeField] private AudioClip alertClip;
 
+    [Header("Animation")]
+    [SerializeField] private Animator animator;
+
+    // ----------------------------------------------------------------
+    // Inspector: Debug (read-only in play mode)
+    // ----------------------------------------------------------------
+
+    [Header("Debug (Read Only)")]
+    [SerializeField] private float currentAlertness;
+    [SerializeField] private float visualClarity;
+    [SerializeField] private float soundIntensity;
+    [SerializeField] private GuardFuzzyBrain.Behavior currentBehavior;
+
+    // ----------------------------------------------------------------
+    // Private state
+    // ----------------------------------------------------------------
+
     private NavMeshAgent agent;
-    private State state;
     private Vector3 spawnPosition;
-    private float stateTimer;
-    private const float InvestigateCooldown = 3f;
-    private float nextInvestigateTime;
+    private Vector3 lastKnownDisturbance;
+    private float idleTimer;
+    private float patrolTimer;
+    private bool isPatrolling;
+    private bool hasDisturbanceTarget;
+    private GuardFuzzyBrain.Behavior previousBehavior;
+
+    // Sound memory: tracks the strongest recent sound
+    private float peakSoundIntensity;
+    private float soundAge;
+
+    // ----------------------------------------------------------------
+    // Unity Lifecycle
+    // ----------------------------------------------------------------
 
     private void Awake()
     {
@@ -42,136 +110,250 @@ public class Guard : MonoBehaviour
         spawnPosition = transform.position;
     }
 
-    private void OnEnable()
-    {
-        SoundSystem.RegisterGuard(this);
-    }
-
-    private void OnDisable()
-    {
-        SoundSystem.UnregisterGuard(this);
-    }
+    private void OnEnable()  => SoundSystem.RegisterGuard(this);
+    private void OnDisable() => SoundSystem.UnregisterGuard(this);
 
     private void Start()
     {
         FindPlayer();
-        SetState(State.Idle);
+        agent.speed = walkSpeed;
+        agent.stoppingDistance = reachThreshold;
+        idleTimer = idleDuration;
+
+        // Start with indicators hidden
+        if (questionMark != null) questionMark.SetActive(false);
+        if (exclamationMark != null) exclamationMark.SetActive(false);
     }
 
     private void Update()
     {
         if (GameOverController.IsGameOver) return;
-
         if (playerTransform == null) FindPlayer();
         if (!agent.isOnNavMesh) return;
 
-        if (state == State.Chase && playerTransform != null &&
-            Vector3.Distance(transform.position, playerTransform.position) <= stoppingDistance + 0.25f)
-        {
-            GameOverController.Show();
-            return;
-        }
+        // --- 1. Gather crisp sensor readings ---
+        visualClarity = ComputeVisualClarity();
+        UpdateSoundMemory();
 
-        if (CanSeePlayer())
-        {
-            if (state != State.Chase) SetState(State.Chase);
-            agent.SetDestination(playerTransform.position);
-        }
-        else if (state == State.Chase)
-        {
-            SetState(State.Idle);
-        }
+        // --- 2. Run fuzzy inference ---
+        GuardFuzzyBrain.Inputs inputs;
+        inputs.visualClarity   = visualClarity;
+        inputs.soundIntensity  = soundIntensity;
+        inputs.currentAlertness = currentAlertness;
 
-        switch (state)
+        GuardFuzzyBrain.Decision decision = GuardFuzzyBrain.Evaluate(inputs);
+
+        // --- 3. Smooth alertness dynamics ---
+        float target = decision.targetAlertness;
+        if (target > currentAlertness)
+            currentAlertness = Mathf.MoveTowards(currentAlertness, target, alertnessRiseRate * Time.deltaTime);
+        else
+            currentAlertness = Mathf.MoveTowards(currentAlertness, target, alertnessDecayRate * Time.deltaTime);
+
+        // Re-derive behavior from smoothed alertness
+        if (currentAlertness >= 0.70f)
+            currentBehavior = GuardFuzzyBrain.Behavior.Chase;
+        else if (currentAlertness >= 0.35f)
+            currentBehavior = GuardFuzzyBrain.Behavior.Investigate;
+        else
+            currentBehavior = GuardFuzzyBrain.Behavior.Patrol;
+
+        // --- 4. Act on behavior ---
+        agent.speed = Mathf.Lerp(agent.speed, decision.targetSpeed, 4f * Time.deltaTime);
+
+        switch (currentBehavior)
         {
-            case State.Idle:
-                if ((stateTimer -= Time.deltaTime) <= 0f) TryStartPatrol();
+            case GuardFuzzyBrain.Behavior.Chase:
+                HandleChase();
                 break;
-
-            case State.Patrol:
-                stateTimer += Time.deltaTime;
-                if ((!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance) ||
-                    stateTimer >= wanderTimeout)
-                    SetState(State.Idle);
+            case GuardFuzzyBrain.Behavior.Investigate:
+                HandleInvestigate();
                 break;
-
-            case State.Investigate:
-                stateTimer += Time.deltaTime;
-                // Reached the noise point or timed out
-                if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
-                {
-                    // Stay and look around for investigateDuration
-                    if (stateTimer >= investigateDuration)
-                        SetState(State.Idle);
-                }
+            default:
+                HandlePatrol();
                 break;
         }
 
+        // --- 5. Play alert sound on behavior transitions ---
+        if (currentBehavior != previousBehavior)
+        {
+            if (currentBehavior == GuardFuzzyBrain.Behavior.Chase ||
+                currentBehavior == GuardFuzzyBrain.Behavior.Investigate)
+            {
+                PlayAlertSound();
+            }
+            previousBehavior = currentBehavior;
+        }
+
+        // --- 6. Update visuals ---
+        UpdateIndicators();
         UpdateAnimator();
     }
 
-    private void FindPlayer()
-    {
-        if (playerTransform == null && !string.IsNullOrEmpty(playerTag))
-        {
-            GameObject player = GameObject.FindWithTag(playerTag);
-            if (player != null) playerTransform = player.transform;
-        }
-    }
-
-    private bool CanSeePlayer()
-    {
-        if (playerTransform == null) return false;
-
-        Vector3 origin = transform.position + Vector3.up * eyeHeight;
-        Vector3 toPlayer = playerTransform.position - origin;
-        Vector3 direction = Vector3.ProjectOnPlane(toPlayer, Vector3.up);
-
-        return toPlayer.sqrMagnitude <= visionRange * visionRange &&
-               Vector3.Angle(transform.forward, direction) <= fieldOfView * 0.5f &&
-               Physics.Raycast(origin, toPlayer.normalized, out RaycastHit hit, toPlayer.magnitude) &&
-               (hit.transform == playerTransform || hit.transform.IsChildOf(playerTransform));
-    }
-
     // ----------------------------------------------------------------
-    // Sound Sensing
+    // Perception
     // ----------------------------------------------------------------
 
     /// <summary>
+    /// Returns a continuous [0..1] value representing how clearly
+    /// the guard can see the player right now.
+    /// Factors in distance, angle, and line-of-sight occlusion.
+    /// </summary>
+    private float ComputeVisualClarity()
+    {
+        if (playerTransform == null) return 0f;
+
+        Vector3 origin = transform.position + Vector3.up * eyeHeight;
+        Vector3 toPlayer = playerTransform.position - origin;
+        float distance = toPlayer.magnitude;
+
+        // Too far
+        if (distance > visionRange) return 0f;
+
+        // Check angle
+        Vector3 flatDir = Vector3.ProjectOnPlane(toPlayer, Vector3.up);
+        float angle = Vector3.Angle(transform.forward, flatDir);
+        float halfFOV = fieldOfView * 0.5f;
+        if (angle > halfFOV) return 0f;
+
+        // Check line of sight (raycast)
+        if (!Physics.Raycast(origin, toPlayer.normalized, out RaycastHit hit, distance))
+            return 0f;
+        if (hit.transform != playerTransform && !hit.transform.IsChildOf(playerTransform))
+            return 0f;
+
+        // Continuous clarity: closer + more centered = higher
+        float distanceFactor = 1f - (distance / visionRange);          // 1 at origin, 0 at max range
+        float angleFactor    = 1f - (angle / halfFOV);                 // 1 at center, 0 at edge
+        float clarity = distanceFactor * angleFactor;
+
+        // Remember where we last saw the player
+        lastKnownDisturbance = playerTransform.position;
+        hasDisturbanceTarget = true;
+
+        return clarity;
+    }
+
+    /// <summary>
     /// Called by <see cref="SoundSystem"/> when a noise is emitted nearby.
+    /// Converts the noise into a [0..1] intensity and stores it as memory.
     /// </summary>
     public void OnHearNoise(Vector3 noisePosition, float noiseRadius)
     {
-        // Already chasing and can see the player – ignore noise
-        if (state == State.Chase && CanSeePlayer()) return;
+        // Skip if already in full visual chase
+        if (currentBehavior == GuardFuzzyBrain.Behavior.Chase && visualClarity > 0.5f) return;
 
         Vector3 earPosition = transform.position + Vector3.up * eyeHeight;
         float distance = Vector3.Distance(earPosition, noisePosition);
-
-        // Effective radius considers both noise strength and guard hearing range
         float effectiveRadius = Mathf.Min(noiseRadius, hearingRange);
 
-        // Check wall occlusion – if blocked, dampen the effective radius
-        if (obstacleMask != 0 &&
-            Physics.Linecast(earPosition, noisePosition, obstacleMask))
-        {
+        // Wall occlusion dampens the effective radius
+        if (obstacleMask != 0 && Physics.Linecast(earPosition, noisePosition, obstacleMask))
             effectiveRadius *= occlusionDampen;
-        }
 
-        // Too far away to hear
+        // Too far to hear
         if (distance > effectiveRadius) return;
 
-        // Find a walkable point near the noise origin
-        if (Time.unscaledTime < nextInvestigateTime ||
-            !NavMesh.SamplePosition(noisePosition, out NavMeshHit hit, 2f, agent.areaMask)) return;
+        // Convert to [0..1] intensity: louder when closer
+        float intensity = 1f - (distance / effectiveRadius);
 
-        SetState(State.Investigate);
-        agent.SetDestination(hit.position);
-        nextInvestigateTime = Time.unscaledTime + InvestigateCooldown;
-        Debug.Log("Guard investigate your location!");
+        // Keep the strongest recent sound
+        if (intensity > peakSoundIntensity)
+        {
+            peakSoundIntensity = intensity;
+            soundAge = 0f;
+            lastKnownDisturbance = noisePosition;
+            hasDisturbanceTarget = true;
+        }
+    }
+
+    /// <summary>
+    /// Decays the sound memory over time so guards don't remember
+    /// forever. Updates the public <see cref="soundIntensity"/> field.
+    /// </summary>
+    private void UpdateSoundMemory()
+    {
+        if (peakSoundIntensity > 0f)
+        {
+            soundAge += Time.deltaTime;
+            float fade = 1f - Mathf.Clamp01(soundAge / soundMemoryDuration);
+            soundIntensity = peakSoundIntensity * fade;
+
+            if (soundIntensity < 0.01f)
+            {
+                peakSoundIntensity = 0f;
+                soundIntensity = 0f;
+            }
+        }
+        else
+        {
+            soundIntensity = 0f;
+        }
     }
 
     // ----------------------------------------------------------------
+    // Behavior Handlers
+    // ----------------------------------------------------------------
+
+    private void HandleChase()
+    {
+        if (playerTransform == null) return;
+
+        agent.isStopped = false;
+        agent.stoppingDistance = stoppingDistance;
+        agent.SetDestination(playerTransform.position);
+
+        // Game over if close enough
+        if (Vector3.Distance(transform.position, playerTransform.position) <= stoppingDistance + 0.25f)
+            GameOverController.Show();
+    }
+
+    private void HandleInvestigate()
+    {
+        agent.isStopped = false;
+        agent.stoppingDistance = reachThreshold;
+
+        if (hasDisturbanceTarget)
+        {
+            // Walk to the last known disturbance
+            if (NavMesh.SamplePosition(lastKnownDisturbance, out NavMeshHit hit, 2f, agent.areaMask))
+                agent.SetDestination(hit.position);
+
+            // Clear target once we arrive
+            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.3f)
+                hasDisturbanceTarget = false;
+        }
+        else
+        {
+            // No target; stand and look around (idle until alertness decays to patrol)
+            agent.isStopped = true;
+        }
+    }
+
+    private void HandlePatrol()
+    {
+        agent.stoppingDistance = reachThreshold;
+        hasDisturbanceTarget = false;
+
+        if (isPatrolling)
+        {
+            patrolTimer += Time.deltaTime;
+            if ((!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance) ||
+                patrolTimer >= wanderTimeout)
+            {
+                isPatrolling = false;
+                idleTimer = idleDuration;
+                agent.isStopped = true;
+            }
+        }
+        else
+        {
+            // Idle countdown then pick a new wander point
+            idleTimer -= Time.deltaTime;
+            if (idleTimer <= 0f)
+                TryStartPatrol();
+        }
+    }
 
     private void TryStartPatrol()
     {
@@ -182,56 +364,72 @@ public class Guard : MonoBehaviour
             if (NavMesh.SamplePosition(point, out NavMeshHit hit, 2f, agent.areaMask) &&
                 agent.SetDestination(hit.position))
             {
-                SetState(State.Patrol);
+                isPatrolling = true;
+                patrolTimer = 0f;
+                agent.isStopped = false;
                 return;
             }
         }
 
-        stateTimer = idleDuration;
+        // Could not find a valid point; retry after idle
+        idleTimer = idleDuration;
     }
 
-    private void SetState(State newState)
+    // ----------------------------------------------------------------
+    // Visual Indicators  ( ? and ! )
+    // ----------------------------------------------------------------
+
+    private void UpdateIndicators()
     {
-        state = newState;
-        agent.isStopped = newState == State.Idle;
+        bool showQuestion    = currentBehavior == GuardFuzzyBrain.Behavior.Investigate;
+        bool showExclamation = currentBehavior == GuardFuzzyBrain.Behavior.Chase;
 
-        switch (newState)
+        if (questionMark != null && questionMark.activeSelf != showQuestion)
+            questionMark.SetActive(showQuestion);
+
+        if (exclamationMark != null && exclamationMark.activeSelf != showExclamation)
+            exclamationMark.SetActive(showExclamation);
+
+        // Billboard: rotate indicators to face the camera
+        if (billboardIndicators && Camera.main != null)
         {
-            case State.Idle:
-                stateTimer = idleDuration;
-                agent.speed = walkSpeed;
-                agent.stoppingDistance = reachThreshold;
-                agent.ResetPath();
-                break;
-
-            case State.Patrol:
-                stateTimer = 0f;
-                agent.speed = walkSpeed;
-                agent.stoppingDistance = reachThreshold;
-                break;
-
-            case State.Investigate:
-                stateTimer = 0f;
-                agent.speed = investigateSpeed;
-                agent.stoppingDistance = reachThreshold;
-                if (audioSource != null && alertClip != null)
-                    audioSource.PlayOneShot(alertClip);
-                break;
-
-            case State.Chase:
-                agent.speed = chaseSpeed;
-                agent.stoppingDistance = stoppingDistance;
-                break;
+            Transform cam = Camera.main.transform;
+            if (questionMark != null && showQuestion)
+                questionMark.transform.rotation = cam.rotation;
+            if (exclamationMark != null && showExclamation)
+                exclamationMark.transform.rotation = cam.rotation;
         }
     }
+
+    // ----------------------------------------------------------------
+    // Animation & Audio
+    // ----------------------------------------------------------------
 
     private void UpdateAnimator()
     {
         if (animator == null) return;
-
         bool moving = agent.velocity.sqrMagnitude > 0.01f;
         animator.SetBool("isMoving", moving);
-        animator.SetBool("isRun", moving && state == State.Chase);
+        animator.SetBool("isRun", moving && currentBehavior == GuardFuzzyBrain.Behavior.Chase);
+    }
+
+    private void PlayAlertSound()
+    {
+        if (audioSource != null && alertClip != null)
+            audioSource.PlayOneShot(alertClip);
+    }
+
+    // ----------------------------------------------------------------
+    // Helpers
+    // ----------------------------------------------------------------
+
+    private void FindPlayer()
+    {
+        if (playerTransform == null && !string.IsNullOrEmpty(playerTag))
+        {
+            GameObject player = GameObject.FindWithTag(playerTag);
+            if (player != null) playerTransform = player.transform;
+        }
     }
 
     // ----------------------------------------------------------------
@@ -240,12 +438,14 @@ public class Guard : MonoBehaviour
 
     private void OnDrawGizmosSelected()
     {
+        Vector3 eyePos = transform.position + Vector3.up * eyeHeight;
+
         // Vision range (green)
         Gizmos.color = new Color(0f, 1f, 0f, 0.15f);
-        Gizmos.DrawWireSphere(transform.position + Vector3.up * eyeHeight, visionRange);
+        Gizmos.DrawWireSphere(eyePos, visionRange);
 
         // Hearing range (yellow)
         Gizmos.color = new Color(1f, 1f, 0f, 0.2f);
-        Gizmos.DrawWireSphere(transform.position + Vector3.up * eyeHeight, hearingRange);
+        Gizmos.DrawWireSphere(eyePos, hearingRange);
     }
 }
