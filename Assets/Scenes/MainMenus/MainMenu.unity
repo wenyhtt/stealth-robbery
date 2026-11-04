@@ -359,7 +359,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 96214219}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2048231451}
+        m_TargetAssemblyTypeName: LevelChooserController, Assembly-CSharp
+        m_MethodName: SelectLevel
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 4
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &96214219
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -978,7 +990,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 291399004}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2048231451}
+        m_TargetAssemblyTypeName: LevelChooserController, Assembly-CSharp
+        m_MethodName: SelectLevel
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 5
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &291399004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1219,6 +1243,7 @@ GameObject:
   - component: {fileID: 687122135}
   - component: {fileID: 687122134}
   - component: {fileID: 687122133}
+  - component: {fileID: 2048231451}
   m_Layer: 5
   m_Name: LevelChooserCanvas
   m_TagString: Untagged
@@ -1266,6 +1291,18 @@ MonoBehaviour:
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
   m_PresetInfoIsWorld: 0
+--- !u!114 &2048231451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 687122132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51c76aa90ed145b897caef0ca7c9f81d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LevelChooserController
 --- !u!223 &687122135
 Canvas:
   m_ObjectHideFlags: 0
@@ -1470,7 +1507,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 801944696}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2048231451}
+        m_TargetAssemblyTypeName: LevelChooserController, Assembly-CSharp
+        m_MethodName: SelectLevel
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 1
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &801944696
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2560,7 +2609,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1869966133}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2048231451}
+        m_TargetAssemblyTypeName: LevelChooserController, Assembly-CSharp
+        m_MethodName: SelectLevel
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 2
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1869966133
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2681,7 +2742,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1976459015}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2048231451}
+        m_TargetAssemblyTypeName: LevelChooserController, Assembly-CSharp
+        m_MethodName: SelectLevel
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 3
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1976459015
 MonoBehaviour:
   m_ObjectHideFlags: 0
