@@ -236,6 +236,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2764613650696750347, guid: defa9a89d1d5f4efdafd1b6acda1a7b7, type: 3}
   m_PrefabInstance: {fileID: 5534318020704162875}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &615645232 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5457610413124376889, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+  m_PrefabInstance: {fileID: 3582574804334010107}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &705507993
 GameObject:
   m_ObjectHideFlags: 0
@@ -749,6 +754,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1853508166}
   m_LocalEulerAnglesHint: {x: 0, y: 47.35, z: 0}
+--- !u!1 &1344091791 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7634780348422076864, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+  m_PrefabInstance: {fileID: 3582574804334010107}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1853508165
 GameObject:
   m_ObjectHideFlags: 0
@@ -861,9 +871,29 @@ PrefabInstance:
       value: Guard
       objectReference: {fileID: 0}
     - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: eyeHeight
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: visionRange
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: questionMark
+      value: 
+      objectReference: {fileID: 615645232}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: exclamationMark
+      value: 
+      objectReference: {fileID: 1344091791}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: playerTransform
       value: 
       objectReference: {fileID: 428709794}
+    - target: {fileID: 6529249678161437295, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
+      propertyPath: billboardIndicators
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7903747133836143468, guid: 020253ff6f1934ec6a8e0c8bb0f54827, type: 3}
       propertyPath: m_LocalPosition.x
       value: -15.18
