@@ -25,7 +25,7 @@ public sealed class GameOverController : MonoBehaviour
 
     public static void Show()
     {
-        if (IsGameOver || instance == null) return;
+        if (IsGameOver || NextLevelController.IsLevelComplete || instance == null) return;
         IsGameOver = true;
         Time.timeScale = 0f;
         instance.gameOverCanvas.enabled = true;

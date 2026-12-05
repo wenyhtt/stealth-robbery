@@ -34,10 +34,10 @@ public sealed class LevelExitTrigger : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (hasTriggered || GameOverController.IsGameOver) return;
+        if (hasTriggered || GameOverController.IsGameOver || NextLevelController.IsLevelComplete) return;
         if (!IsPlayer(other)) return;
 
-        LoadNextScene();
+        TriggerNextLevel();
     }
 
     private bool IsPlayer(Collider other)
@@ -46,7 +46,7 @@ public sealed class LevelExitTrigger : MonoBehaviour
         return other.attachedRigidbody != null && other.attachedRigidbody.CompareTag(playerTag);
     }
 
-    private void LoadNextScene()
+    private void TriggerNextLevel()
     {
         string trimmedName = nextSceneName != null ? nextSceneName.Trim() : string.Empty;
 
@@ -59,8 +59,11 @@ public sealed class LevelExitTrigger : MonoBehaviour
             }
 
             hasTriggered = true;
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(trimmedName);
+            if (!NextLevelController.TryShow(trimmedName, nextSceneBuildIndex))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(trimmedName);
+            }
             return;
         }
 
@@ -73,8 +76,11 @@ public sealed class LevelExitTrigger : MonoBehaviour
             }
 
             hasTriggered = true;
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(nextSceneBuildIndex);
+            if (!NextLevelController.TryShow(string.Empty, nextSceneBuildIndex))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(nextSceneBuildIndex);
+            }
             return;
         }
 

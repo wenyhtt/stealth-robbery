@@ -127,7 +127,7 @@ public class Guard : MonoBehaviour
 
     private void Update()
     {
-        if (GameOverController.IsGameOver) return;
+        if (GameOverController.IsGameOver || NextLevelController.IsLevelComplete) return;
         if (playerTransform == null) FindPlayer();
         if (!agent.isOnNavMesh) return;
 

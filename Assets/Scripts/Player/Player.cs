@@ -47,7 +47,7 @@ public class Player : MonoBehaviour
 
     private void Update()
     {
-        if (GameOverController.IsGameOver) return;
+        if (GameOverController.IsGameOver || NextLevelController.IsLevelComplete) return;
 
         // Read input every frame (input is frame-based, not physics-based)
         Vector2 input = moveActionReference.action.ReadValue<Vector2>();
@@ -74,7 +74,7 @@ public class Player : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (GameOverController.IsGameOver) return;
+        if (GameOverController.IsGameOver || NextLevelController.IsLevelComplete) return;
 
         // Apply movement in FixedUpdate for consistent physics
         float currentSpeed = isSprinting ? sprintSpeed : moveSpeed;
