@@ -45,76 +45,91 @@ public static class GuardFuzzyBrain
     {
         // === Step 1: Fuzzify inputs into linguistic terms ===
 
-        // Visual clarity sets
-        float visNone = FuzzyLogic.LeftShoulder(inp.visualClarity, 0.00f, 0.15f);
-        float visLow  = FuzzyLogic.Triangle(inp.visualClarity,     0.10f, 0.40f, 0.70f);
-        float visHigh = FuzzyLogic.RightShoulder(inp.visualClarity,0.60f, 0.85f);
+        // Visual clarity sets (continuous overlap across [0..1])
+        float visNone = FuzzyLogic.LeftShoulder(inp.visualClarity,  0.05f, 0.25f);
+        float visLow  = FuzzyLogic.Triangle(inp.visualClarity,      0.15f, 0.40f, 0.65f);
+        float visHigh = FuzzyLogic.RightShoulder(inp.visualClarity, 0.50f, 0.80f);
 
         // Sound intensity sets
-        float sndNone  = FuzzyLogic.LeftShoulder(inp.soundIntensity, 0.00f, 0.15f);
-        float sndFaint = FuzzyLogic.Triangle(inp.soundIntensity,     0.10f, 0.45f, 0.75f);
-        float sndLoud  = FuzzyLogic.RightShoulder(inp.soundIntensity,0.65f, 0.90f);
+        float sndNone  = FuzzyLogic.LeftShoulder(inp.soundIntensity,  0.05f, 0.25f);
+        float sndFaint = FuzzyLogic.Triangle(inp.soundIntensity,      0.15f, 0.45f, 0.75f);
+        float sndLoud  = FuzzyLogic.RightShoulder(inp.soundIntensity, 0.60f, 0.85f);
 
         // Current alertness sets (memory)
-        float alertCalm       = FuzzyLogic.LeftShoulder(inp.currentAlertness, 0.00f, 0.35f);
-        float alertSuspicious = FuzzyLogic.Triangle(inp.currentAlertness,     0.25f, 0.55f, 0.80f);
-        float alertAggressive = FuzzyLogic.RightShoulder(inp.currentAlertness,0.70f, 0.95f);
+        float alertCalm       = FuzzyLogic.LeftShoulder(inp.currentAlertness,  0.05f, 0.35f);
+        float alertSuspicious = FuzzyLogic.Triangle(inp.currentAlertness,      0.20f, 0.50f, 0.80f);
+        float alertAggressive = FuzzyLogic.RightShoulder(inp.currentAlertness, 0.65f, 0.90f);
 
-        // === Step 2: Evaluate fuzzy rules ===
-        //
-        // Each rule:  weight = fuzzy AND/OR of conditions
-        //             outputs = constant alertness target & speed (Sugeno order-0)
+        // === Step 2: Evaluate fuzzy rules (Sugeno order-0) ===
 
-        // Rule 1: Clear sight -> full chase
-        float w1 = visHigh;
+        float noStimuli = FuzzyLogic.And(visNone, sndNone);
 
-        // Rule 2: Glimpse + loud sound -> almost full chase
-        float w2 = FuzzyLogic.And(visLow, sndLoud);
+        // High-stimulus & combined-stimulus rules
+        float w1 = visHigh;                                           // Clear sight -> full chase
+        float w2 = FuzzyLogic.And(visLow, sndLoud);                   // Glimpse + loud sound -> chase
+        float w3 = FuzzyLogic.And(visLow, sndFaint);                  // Glimpse + faint sound -> confirm & chase
 
-        // Rule 3: Glimpse only, no sound -> suspicious
-        float w3 = FuzzyLogic.And(visLow, sndNone);
+        // Single-stimulus investigation rules
+        float w4 = FuzzyLogic.And(visLow, sndNone);                   // Glimpse only -> investigate
+        float w5 = FuzzyLogic.And(visNone, sndLoud);                  // No sight + loud sound -> investigate
+        float w6 = FuzzyLogic.And(visNone, sndFaint);                 // No sight + faint sound -> mild investigate
 
-        // Rule 4: No sight + loud sound -> investigate
-        float w4 = FuzzyLogic.And(visNone, sndLoud);
-
-        // Rule 5: No sight + faint sound -> mild investigate
-        float w5 = FuzzyLogic.And(visNone, sndFaint);
-
-        // Rule 6: Nothing at all -> calm patrol
-        float w6 = FuzzyLogic.And(visNone, sndNone);
-
-        // Rule 7: Was aggressive but lost sight -> search (decaying chase)
-        float w7 = FuzzyLogic.And(alertAggressive, visNone);
+        // Memory escalation & persistence rules
+        float w7  = FuzzyLogic.And(visLow, alertAggressive);          // Already chasing + glimpse -> keep chasing
+        float w8  = FuzzyLogic.And(visLow, alertSuspicious);          // Already suspicious + glimpse -> escalate to chase
+        float w9  = FuzzyLogic.And(noStimuli, alertAggressive);       // Lost stimuli while chasing -> active search
+        float w10 = FuzzyLogic.And(noStimuli, alertSuspicious);       // Lost stimuli while suspicious -> cautious decay
+        float w11 = FuzzyLogic.And(noStimuli, alertCalm);             // Calm + no stimuli -> patrol
 
         // === Step 3: Defuzzify (Sugeno weighted average) ===
 
-        float[] weights = { w1,   w2,   w3,   w4,   w5,   w6,   w7   };
+        float[] weights = { w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11 };
 
-        // Target alertness outputs per rule
-        float[] alertOutputs = { 1.0f, 0.95f, 0.55f, 0.65f, 0.40f, 0.0f, 0.55f };
+        float[] alertOutputs =
+        {
+            1.00f, // w1:  visHigh
+            0.95f, // w2:  visLow & sndLoud
+            0.75f, // w3:  visLow & sndFaint
+            0.55f, // w4:  visLow & sndNone
+            0.65f, // w5:  visNone & sndLoud
+            0.42f, // w6:  visNone & sndFaint
+            0.90f, // w7:  visLow & alertAggressive
+            0.72f, // w8:  visLow & alertSuspicious
+            0.50f, // w9:  noStimuli & alertAggressive
+            0.25f, // w10: noStimuli & alertSuspicious
+            0.00f  // w11: noStimuli & alertCalm
+        };
         float targetAlertness = FuzzyLogic.DefuzzifySugeno(weights, alertOutputs, 0f);
 
-        // Target speed outputs per rule
-        float[] speedOutputs = { ChaseSpeed, ChaseSpeed, InvestigateSpeed,
-                                 InvestigateSpeed, InvestigateSpeed, PatrolSpeed,
-                                 InvestigateSpeed };
+        float[] speedOutputs =
+        {
+            ChaseSpeed,       // w1
+            ChaseSpeed,       // w2
+            ChaseSpeed,       // w3
+            InvestigateSpeed, // w4
+            InvestigateSpeed, // w5
+            InvestigateSpeed, // w6
+            ChaseSpeed,       // w7
+            ChaseSpeed,       // w8
+            InvestigateSpeed, // w9
+            InvestigateSpeed, // w10
+            PatrolSpeed       // w11
+        };
         float targetSpeed = FuzzyLogic.DefuzzifySugeno(weights, speedOutputs, PatrolSpeed);
-
-        // === Step 4: Pick dominant behavior from alertness ===
-
-        Behavior behavior;
-        if (targetAlertness >= 0.70f)
-            behavior = Behavior.Chase;
-        else if (targetAlertness >= 0.35f)
-            behavior = Behavior.Investigate;
-        else
-            behavior = Behavior.Patrol;
 
         return new Decision
         {
             targetAlertness = targetAlertness,
             targetSpeed     = targetSpeed,
-            behavior        = behavior
+            behavior        = BehaviorFromAlertness(targetAlertness)
         };
+    }
+
+    /// <summary>Maps a [0..1] alertness level to a discrete guard behavior state.</summary>
+    public static Behavior BehaviorFromAlertness(float alertness)
+    {
+        if (alertness >= 0.70f) return Behavior.Chase;
+        if (alertness >= 0.35f) return Behavior.Investigate;
+        return Behavior.Patrol;
     }
 }

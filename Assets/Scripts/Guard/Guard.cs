@@ -151,12 +151,7 @@ public class Guard : MonoBehaviour
             currentAlertness = Mathf.MoveTowards(currentAlertness, target, alertnessDecayRate * Time.deltaTime);
 
         // Re-derive behavior from smoothed alertness
-        if (currentAlertness >= 0.70f)
-            currentBehavior = GuardFuzzyBrain.Behavior.Chase;
-        else if (currentAlertness >= 0.35f)
-            currentBehavior = GuardFuzzyBrain.Behavior.Investigate;
-        else
-            currentBehavior = GuardFuzzyBrain.Behavior.Patrol;
+        currentBehavior = GuardFuzzyBrain.BehaviorFromAlertness(currentAlertness);
 
         // --- 4. Act on behavior ---
         agent.speed = Mathf.Lerp(agent.speed, decision.targetSpeed, 4f * Time.deltaTime);
@@ -204,7 +199,8 @@ public class Guard : MonoBehaviour
         if (playerTransform == null) return 0f;
 
         Vector3 origin = transform.position + Vector3.up * eyeHeight;
-        Vector3 toPlayer = playerTransform.position - origin;
+        Vector3 target = playerTransform.position + Vector3.up * eyeHeight;
+        Vector3 toPlayer = target - origin;
         float distance = toPlayer.magnitude;
 
         // Too far
@@ -216,16 +212,16 @@ public class Guard : MonoBehaviour
         float halfFOV = fieldOfView * 0.5f;
         if (angle > halfFOV) return 0f;
 
-        // Check line of sight (raycast)
-        if (!Physics.Raycast(origin, toPlayer.normalized, out RaycastHit hit, distance))
+        // Check line of sight (ignore trigger volumes such as ExitTrigger)
+        if (!Physics.Raycast(origin, toPlayer.normalized, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore))
             return 0f;
         if (hit.transform != playerTransform && !hit.transform.IsChildOf(playerTransform))
             return 0f;
 
-        // Continuous clarity: closer + more centered = higher
-        float distanceFactor = 1f - (distance / visionRange);          // 1 at origin, 0 at max range
-        float angleFactor    = 1f - (angle / halfFOV);                 // 1 at center, 0 at edge
-        float clarity = distanceFactor * angleFactor;
+        // Continuous clarity: geometric mean keeps peripheral/mid-range sight responsive
+        float distanceFactor = Mathf.Clamp01(1f - (distance / visionRange));
+        float angleFactor    = Mathf.Clamp01(1f - (angle / halfFOV));
+        float clarity = Mathf.Sqrt(distanceFactor * angleFactor);
 
         // Remember where we last saw the player
         lastKnownDisturbance = playerTransform.position;
@@ -248,7 +244,7 @@ public class Guard : MonoBehaviour
         float effectiveRadius = Mathf.Min(noiseRadius, hearingRange);
 
         // Wall occlusion dampens the effective radius
-        if (obstacleMask != 0 && Physics.Linecast(earPosition, noisePosition, obstacleMask))
+        if (obstacleMask != 0 && Physics.Linecast(earPosition, noisePosition, obstacleMask, QueryTriggerInteraction.Ignore))
             effectiveRadius *= occlusionDampen;
 
         // Too far to hear
@@ -315,9 +311,12 @@ public class Guard : MonoBehaviour
 
         if (hasDisturbanceTarget)
         {
-            // Walk to the last known disturbance
-            if (NavMesh.SamplePosition(lastKnownDisturbance, out NavMeshHit hit, 2f, agent.areaMask))
+            // Walk to the last known disturbance (only update destination when target shifts)
+            if (NavMesh.SamplePosition(lastKnownDisturbance, out NavMeshHit hit, 2f, agent.areaMask) &&
+                (!agent.hasPath || (agent.destination - hit.position).sqrMagnitude > 0.04f))
+            {
                 agent.SetDestination(hit.position);
+            }
 
             // Clear target once we arrive
             if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.3f)
